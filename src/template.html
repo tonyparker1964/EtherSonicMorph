@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ether Sonic Morph</title>
+<style>
+:root{--bg:#0b0b0d;--panel:#141417;--line:#26262b;--text:#e9e7e3;--dim:#8d8b86;--acc:#c9a46a;--acc2:#8a6cff;--danger:#e0645a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+#app{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px, 38vw, 560px);grid-template-rows:1fr auto;height:100vh;gap:0}
+#stage{grid-row:1;grid-column:1;display:flex;align-items:center;justify-content:center;padding:14px 10px 8px 14px;min-width:0}
+#out{width:auto;height:auto;max-width:100%;max-height:calc(100vh - 235px);background:#000;border-radius:10px;box-shadow:0 10px 40px #000a;display:block}
+#side{grid-row:1/3;grid-column:2;overflow-y:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px 40px}
+#bottom{grid-row:2;grid-column:1;padding:0 10px 12px 14px}
+h1{font-size:15px;letter-spacing:.14em;margin:6px 0 2px;font-weight:700}
+h1 span{color:var(--dim);font-weight:400;letter-spacing:0;font-size:12px;margin-left:6px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--acc);margin:0 0 8px;font-weight:700}
+section{border-top:1px solid var(--line);padding:12px 0}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}
+label{color:var(--dim)}
+input[type=color]{padding:0;width:44px;height:28px;cursor:pointer}
+input,select,textarea,button{font:inherit;color:var(--text);background:#0e0e10;border:1px solid #33333a;border-radius:6px;padding:5px 7px}
+input[type=number]{width:74px}
+input[type=range]{padding:0;accent-color:var(--acc);flex:1}
+input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
+textarea{width:100%;min-height:96px;resize:vertical}
+button{cursor:pointer;background:#1d1d22}
+button:hover{border-color:#55555f}
+button.pri{background:var(--acc);color:#141008;border-color:var(--acc);font-weight:650}
+button.small{padding:2px 7px;font-size:12px}
+#recBtn{color:#ff6b5e;border-color:#5a2a26}
+#loopBtn.on{background:#1d3550;color:#9fd0ff;border-color:#6fb7ff}
+#recBtn.on{background:#c8352b;color:#fff;border-color:#c8352b}
+button.x{color:var(--danger);padding:2px 7px}
+.kbd{display:inline-block;border:1px solid #44444c;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;color:var(--text);margin-left:4px}
+.list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;margin-top:6px}
+.item{display:flex;flex-wrap:wrap;gap:5px;align-items:center;background:#0f0f12;border:1px solid var(--line);border-radius:6px;padding:4px 5px}
+.item.next{border-color:var(--acc)}
+.item input[type=text]{flex:1;min-width:90px}
+.item .tag{font-size:11px;color:var(--dim);width:16px;text-align:center}
+.muted{color:var(--dim);font-size:12px}
+#transport{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;row-gap:6px}
+#transport > *{white-space:nowrap}
+#transport .muted{white-space:normal;font-size:11px;flex:1;min-width:180px;text-align:right}
+#time{font-variant-numeric:tabular-nums;color:var(--dim);min-width:110px}
+#bottom{position:relative}
+#tlEdit{position:absolute;z-index:5;background:#1a1a1f;border:1px solid var(--acc);border-radius:10px;padding:8px;box-shadow:0 10px 30px #000c;max-width:calc(100% - 8px)}
+#tl{width:100%;height:126px;display:block;background:#0e0e10;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#status{font-size:12px;color:var(--dim)}
+#saveLink{color:var(--acc);font-weight:650}
+.pill{font-size:11px;border:1px solid #3a3a42;border-radius:20px;padding:1px 8px;color:var(--dim)}
+.hidden{display:none!important}
+/* phones, tablets and narrow windows: stack preview, timeline and controls, and scroll the page */
+@media (max-width: 1000px), (max-aspect-ratio: 1/1){
+  html,body{height:auto}
+  #app{display:flex;flex-direction:column;height:auto}
+  #stage{padding:10px 10px 6px}
+  #out{width:auto;height:auto;max-width:94vw;max-height:62vh}
+  #bottom{padding:0 10px 10px}
+  #transport{flex-wrap:wrap}
+  #transport .muted{display:none}
+  #side{border-left:none;border-top:1px solid var(--line);overflow:visible;padding:6px 12px 60px}
+  input,select,textarea,button{font-size:16px}
+  .list{max-height:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="out" width="720" height="1280"></canvas></div>
+  <div id="bottom">
+    <div id="transport">
+      <button id="playBtn" class="pri" style="min-width:74px">Play</button>
+      <button id="stopBtn" title="Stop and go back to the start (Esc)">■ Stop</button>
+      <button id="recBtn" title="Record live from the playhead: tap cues while it records, then Stop to download">● Record</button>
+      <button id="loopBtn" title="Loop playback (L)">⟲ Loop</button>
+      <select id="tlLen" title="Timeline length"><option value="fit">Fit song</option><option value="15">15 s</option><option value="30" selected>30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="75">75 s</option><option value="90">90 s</option></select>
+      <select id="tlEnd" title="What happens at the end of the timeline"><option value="continue">Then continue</option><option value="stop">Then stop</option><option value="loop">Then loop</option></select>
+      <select id="loopMode" title="What to loop"><option value="song">Whole song</option><option value="clip">Clip region</option></select>
+      <span id="time">0:00.00 / 0:00.00</span>
+      <span class="pill" id="modePill">starting…</span>
+      <span class="muted" style="margin-left:auto">Space play · Esc stop · L loop · 1 Sound · 2 Light · 3 Time · 4 Morph · 5 Caption</span>
+    </div>
+    <canvas id="tl" height="126"></canvas>
+    <div class="muted" style="margin-top:4px">Tap a word or shape bar on the timeline to change it.</div>
+    <div id="tlEdit" class="hidden">
+      <div class="row" style="margin:0">
+        <select id="tlKind"><option value="word">Word</option><option value="shape">Shape</option></select>
+        <input type="text" id="tlWord" maxlength="14" style="width:150px;font-weight:700">
+        <select id="tlMat"></select>
+      </div>
+      <div class="row" style="margin:6px 0 0;gap:4px"><span class="muted">Platonic:</span>
+        <button class="small tlPlat" data-s="tetrahedron">Tetra</button><button class="small tlPlat" data-s="cube">Cube</button><button class="small tlPlat" data-s="octahedron">Octa</button><button class="small tlPlat" data-s="dodecahedron">Dodeca</button><button class="small tlPlat" data-s="icosahedron">Icosa</button>
+      </div>
+      <div class="row" id="tlElemRow" style="margin:6px 0 0;gap:4px"><span class="muted">Elements:</span></div>
+      <div class="row" id="tlMetalRow" style="margin:6px 0 0;gap:4px"><span class="muted">Metals:</span></div>
+      <div class="row" id="tlTextureRow" style="margin:6px 0 0;gap:4px"><span class="muted">Textures:</span></div>
+      <div class="row" id="tlExoticRow" style="margin:6px 0 0;gap:4px"><span class="muted">Sacred &amp; exotic:</span></div>
+      <div class="row" id="tlCrystalRow" style="margin:6px 0 0;gap:4px;max-width:360px"><span class="muted">Crystals:</span></div>
+      <div class="row" style="margin:6px 0 0">
+        <button id="tlOk" class="pri">Apply</button><button id="tlCancel">Cancel</button><button id="tlDel" class="x" style="margin-left:auto">Delete cue</button>
+      </div>
+      <div class="muted" id="tlMsg" style="max-width:340px"></div>
+    </div>
+  </div>
+  <div id="side">
+    <h1>ETHER SONIC MORPH<span>v0.6</span></h1>
+    <div class="muted" id="songName">Built-in demo loaded</div>
+
+    <section>
+      <h2>Audio</h2>
+      <div class="row">
+        <input type="file" id="fileIn" accept=".wav,audio/wav,audio/x-wav,audio/*" class="hidden">
+        <button id="importBtn">Import WAV…</button>
+        <button id="demoBtn">Load built-in demo</button>
+      </div>
+      <div class="row"><label>Render quality</label>
+        <select id="quality"><option value="0.5">Fast (360×640)</option><option value="0.75" selected>Balanced (540×960)</option><option value="1">Full (720×1280)</option></select>
+      </div>
+    </section>
+
+    <section>
+      <h2>Morph into</h2>
+      <div class="row">
+        <select id="kindIn"><option value="word">Word</option><option value="shape">Shape</option></select>
+        <input type="text" id="wordIn" value="CONTROL" maxlength="14" style="flex:1;text-transform:uppercase;font-weight:700;letter-spacing:.08em">
+        <datalist id="shapeList"></datalist>
+      </div>
+      <div class="muted" id="morphMsg"></div>
+      <div class="row" id="platonicRow"><label>Platonic solids</label>
+        <button class="small plat" data-s="tetrahedron">Tetrahedron</button><button class="small plat" data-s="cube">Cube</button><button class="small plat" data-s="octahedron">Octahedron</button><button class="small plat" data-s="dodecahedron">Dodecahedron</button><button class="small plat" data-s="icosahedron">Icosahedron</button>
+      </div>
+      <div class="row" id="crystalRow" style="gap:4px"><label>Crystals</label></div>
+      <div class="row" id="exoticRow" style="gap:4px"><label>Sacred &amp; exotic</label></div>
+      <div class="row" style="gap:4px"><label>Elements</label>
+        <button class="small elem" data-m="5" style="border-color:#c4521a">Fire</button><button class="small elem" data-m="6" style="border-color:#2f8fc0">Water</button><button class="small elem" data-m="7" style="border-color:#9fb4c8">Air</button><button class="small elem" data-m="8" style="border-color:#7a5a32">Earth</button><button class="small elem" data-m="9" style="border-color:#d8c48a">Ether</button>
+      </div>
+      <div class="row" id="textureRow" style="gap:4px"><label>Textures</label></div>
+      <div class="row"><label>Material</label>
+        <select id="matIn">
+          <option value="0">Black Glue</option><option value="1">Liquid Glass</option><option value="2">Liquid Plasma</option><option value="3">Liquid Gold</option><option value="4">Crystal</option>
+        </select>
+        <label>Hold</label><input type="number" id="holdIn" value="3" min="0.5" max="20" step="0.25"><span class="muted">s</span>
+      </div>
+      <div class="row"><label>After hold</label>
+        <select id="afterIn"><option value="0">Melt back to the blob</option><option value="1">Flow into the next word or shape</option></select>
+      </div>
+      <div class="row"><label>Camera move</label>
+        <select id="moveIn"><option value="">None</option><option value="push">Push in</option><option value="pull">Pull back</option><option value="orbit">Orbit</option><option value="rise">Rise</option><option value="drop">Drop low</option></select>
+      </div>
+      <div class="muted">With “Flow into the next word or shape”, it holds until the next morph cue, then stretches straight into it without melting. A word can flow into a shape (LOVE into a heart).</div>
+      <div class="row"><label style="width:70px">Thickness</label><input type="range" id="thickIn" min="0" max="1" step="0.01" value="0.55"><span id="thickVal" class="muted" style="width:30px">0.55</span></div>
+      <div class="row"><button id="addMorph" class="pri">Add morph at playhead <span class="kbd">4</span></button></div>
+      <div class="list" id="morphList"></div>
+    </section>
+
+    <section>
+      <h2>Background</h2>
+      <div class="row"><label style="width:70px">Style</label>
+        <select id="bgMode" style="flex:1">
+          <option value="studio" selected>Dark studio</option><option value="color">Studio color</option><option value="gradient">Gradient</option>
+          <option value="space">Space</option><option value="image">Your own image</option><option value="green">Green screen (for keying)</option>
+        </select>
+      </div>
+      <div class="row hidden" id="bgColRow"><label style="width:70px">Color</label><input type="color" id="bgCol" value="#1b2a6b"><span id="bgCol2Wrap" class="hidden"><label style="margin:0 6px">to</label><input type="color" id="bgCol2" value="#000000"></span></div>
+      <div class="row hidden" id="bgImgRow"><input type="file" id="bgImgIn" accept="image/*" class="hidden"><button id="bgImgBtn">Choose image…</button><span id="bgImgName" class="muted"></span></div>
+      <div class="row" id="floorRow"><label style="width:70px">Floor</label>
+        <select id="floorMode" style="flex:1"><option value="mirror">Mirror</option><option value="glossy" selected>Glossy</option><option value="matte">Matte</option><option value="none">No floor</option></select>
+      </div>
+      <div class="muted" id="bgNote"></div>
+    </section>
+
+    <section>
+      <h2>Camera</h2>
+      <div class="row"><label style="width:70px">Position</label>
+        <select id="camPreset" style="flex:1">
+          <option value="front" selected>Front</option><option value="low">Low angle</option><option value="high">High angle</option>
+          <option value="overhead">Overhead</option><option value="left">Three-quarter left</option><option value="right">Three-quarter right</option>
+          <option value="close">Close-up</option><option value="wide">Wide</option><option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="row"><label style="width:70px">Orbit</label><input type="range" id="camAz" min="-180" max="180" step="1" value="0"><span id="camAzV" class="muted" style="width:38px"></span></div>
+      <div class="row"><label style="width:70px">Height</label><input type="range" id="camEl" min="-11" max="75" step="1" value="9"><span id="camElV" class="muted" style="width:38px"></span></div>
+      <div class="row"><label style="width:70px">Distance</label><input type="range" id="camDist" min="2.2" max="6" step="0.05" value="3.45"><span id="camDistV" class="muted" style="width:38px"></span></div>
+      <div class="row"><label style="width:70px">Drift</label><input type="range" id="camDrift" min="0" max="1" step="0.01" value="1"><span id="camDriftV" class="muted" style="width:38px"></span></div>
+      <div class="muted">Drift is the slow cinematic sway. Set it to 0 for a locked-off shot.</div>
+    </section>
+
+    <section>
+      <h2>Visual cues</h2>
+      <div class="row">
+        <button id="cueS">Sound <span class="kbd">1</span></button>
+        <button id="cueL">Light <span class="kbd">2</span></button>
+        <button id="cueT">Time <span class="kbd">3</span></button>
+      </div>
+      <div class="muted">Sound sends a ripple through the liquid, Light sweeps a flash across the reflections, Time swings the camera.</div>
+      <div class="list" id="cueList"></div>
+    </section>
+
+    <section>
+      <h2>Lyric captions</h2>
+      <textarea id="lyricsIn" placeholder="One line per cue"></textarea>
+      <div class="row">
+        <button id="loadLyrics">Load lyrics</button>
+        <button id="timeNext" class="pri">Time next line <span class="kbd">5</span></button>
+        <input type="file" id="capFile" accept=".lrc,.srt,.vtt,text/plain,text/vtt" class="hidden">
+        <button id="importCap">Import LRC / SRT / VTT…</button>
+      </div>
+      <div class="muted" id="nextInfo"></div>
+      <div class="list" id="capList" style="max-height:260px"></div>
+      <div class="row" style="margin-top:8px">
+        <label><input type="radio" name="scope" value="clip" checked> Current clip</label>
+        <label><input type="radio" name="scope" value="song"> Whole song</label>
+      </div>
+      <div class="row"><button id="expSrt">Export SRT</button><button id="expVtt">Export VTT</button></div>
+    </section>
+
+    <section>
+      <h2>Export video</h2>
+      <div class="row"><label style="width:70px">Ratio</label>
+        <select id="ratioIn" style="flex:1"><option value="9:16" selected>9:16 Vertical</option><option value="16:9">16:9 Widescreen</option><option value="1:1">1:1 Square</option><option value="4:5">4:5 Portrait</option><option value="4:3">4:3 Classic</option><option value="21:9">21:9 Cinematic</option></select>
+      </div>
+      <div class="muted" id="ratioInfo"></div>
+      <div class="row"><label>Clip start</label><input type="number" id="clipStart" value="0" min="0" step="0.1"><button class="small" id="clipFromHead">Use playhead</button></div>
+      <div class="row"><label>Length</label><input type="number" id="clipLen" value="15" min="1" step="0.5"><span class="muted">s</span></div>
+      <div class="row"><label><input type="checkbox" id="burnIn" checked> Burn lyric captions into the video</label></div>
+      <div class="row"><button id="exportBtn" class="pri">Export vertical video</button><button id="cancelExp" class="hidden">Cancel</button></div>
+      <div id="status">720 × 1280 (9:16). Keep this window visible during export.</div>
+      <div class="row"><a id="saveLink" class="hidden" href="#">Save video</a></div>
+    </section>
+
+    <section class="muted">Runs offline. Your audio never leaves this Mac. Cue edits are not saved between sessions: export before closing.</section>
+  </div>
+</div>
+
+<script>/*THREE_SRC*/</script>
+<script>/*APP_SRC*/</script>
+</body>
+</html>

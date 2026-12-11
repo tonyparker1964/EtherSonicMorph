@@ -1,0 +1,8 @@
+{
+  "name": "ether-sonic-morph",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Ether Sonic Morph: song cues turn liquid into 3D words, shapes and crystals with lyric captions and video export.",
+  "scripts": { "build": "python3 src/build.py" },
+  "devDependencies": { "three": "0.170.0" }
+}
