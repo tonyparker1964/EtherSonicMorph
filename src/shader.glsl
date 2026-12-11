@@ -31,7 +31,18 @@ uniform vec3 uEnvTint;
 uniform int uFloorMode;   // 0 mirror, 1 glossy, 2 matte, 3 none
 uniform float uVignette;
 uniform float uFire;
-uniform float uFerro;     // ferrofluid spikes 0..1      // fire flicker amount 0..1     // quantise normals for the crystal look  // 1 for words (wide), 0 for shapes
+uniform float uFerro;
+uniform int uAlchShapeA;
+uniform float uAlchMixA;
+uniform int uAlchModeA;
+uniform int uAlchShapeB;
+uniform float uAlchMixB;
+uniform int uAlchModeB;
+uniform int uMatC;        // alchemy texture
+uniform float uAlchTex;
+uniform int uAlchStyle;
+uniform int uZero;        // always 0: keeps loops from being unrolled (faster compile)
+uniform int uFour;        // always 4   // 0 even, 1 marbled veins     // ferrofluid spikes 0..1      // fire flicker amount 0..1     // quantise normals for the crystal look  // 1 for words (wide), 0 for shapes
 uniform vec2 uWordSize;
 uniform float uRippleAge;
 uniform float uRippleAmt;
@@ -521,6 +532,14 @@ float sdTarget(vec3 p, int kind, int shape, int which){
   return kind == 1 ? sdShape(p, shape) : sdWord(p, which);
 }
 
+// alchemy: blend a second shape into the target
+float alchemy(float a, float b, float k, int mode){
+  if (mode == 1) return smin(a, b + (1.0 - k)*0.35, 0.10);                // fuse: b grows out of a
+  if (mode == 2) return max(a, -(b - 0.01 + (1.0 - k)*0.35));             // carve b out of a
+  if (mode == 3) return mix(a, max(a, b), k);                              // intersect: keep what both share
+  return mix(a, b, k);                                                     // morph mix
+}
+
 float map(vec3 p){
   float m = uMorph;
   float t = uClock;
@@ -540,11 +559,26 @@ float map(vec3 p){
     vec3 pw = p;
     // melt: letters droop and drip back down
     pw.y += uMelt*(0.10 + 0.22*(0.5 + 0.5*sin(p.x*9.0 + t*1.7)))*(1.0 - m);
-    float dw = sdTarget(pw, uKindA, uShapeA, 0);
+    // targets: 0 = A, 1 = A's alchemy shape, 2 = B (flow), 3 = B's alchemy shape.
+    // One loop with a uniform bound keeps a single copy of the shape library in the compiled shader.
+    float v0 = 1e5, v1 = 1e5, v2 = 1e5, v3 = 1e5;
+    for (int k = uZero; k < uFour; k++){
+      if (k == 1 && uAlchMixA <= 0.001) continue;
+      if (k >= 2 && uWordMix <= 0.001) break;
+      if (k == 3 && uAlchMixB <= 0.001) continue;
+      int kind = k == 0 ? uKindA : (k == 2 ? uKindB : 1);
+      int sid = k == 0 ? uShapeA : (k == 1 ? uAlchShapeA : (k == 2 ? uShapeB : uAlchShapeB));
+      float v = kind == 1 ? sdShape(pw, sid) : sdWord(pw, k >= 2 ? 1 : 0);
+      if (k == 0) v0 = v; else if (k == 1) v1 = v; else if (k == 2) v2 = v; else v3 = v;
+    }
+    float dw = v0;
+    if (uAlchMixA > 0.001) dw = alchemy(dw, v1, uAlchMixA, uAlchModeA);
     if (uWordMix > 0.001){
       float sm = smoothstep(0.0, 1.0, uWordMix);
+      float db = v2;
+      if (uAlchMixB > 0.001) db = alchemy(db, v3, uAlchMixB, uAlchModeB);
       // swell into goo, pull across with sticky threads, sharpen into the next target
-      dw = mix(dw, sdTarget(pw, uKindB, uShapeB, 1), sm) - 0.045*sin(3.14159*sm);
+      dw = mix(dw, db, sm) - 0.045*sin(3.14159*sm);
     }
     d = mix(dblob, dw, smoothstep(0.0, 1.0, m));
     // dense core keeps the mass connected while the letters pull out (sticky threads)
@@ -567,9 +601,12 @@ float map(vec3 p){
 }
 
 vec3 calcNormal(vec3 p){
-  const vec2 k = vec2(1.0, -1.0);
-  const float h = 0.0012;
-  return normalize(k.xyy*map(p + k.xyy*h) + k.yyx*map(p + k.yyx*h) + k.yxy*map(p + k.yxy*h) + k.xxx*map(p + k.xxx*h));
+  vec3 n = vec3(0.0);
+  for (int i = uZero; i < 4; i++){
+    vec3 e = 0.5773*(2.0*vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) - 1.0);
+    n += e*map(p + 0.0012*e);
+  }
+  return normalize(n);
 }
 
 float angDiff(float a, float b){ return abs(mod(a - b + PI, 2.0*PI) - PI); }
@@ -603,7 +640,7 @@ vec3 env(vec3 d){
 
 float calcAO(vec3 p, vec3 n){
   float occ = 0.0, sca = 1.0;
-  for (int i = 0; i < 4; i++){
+  for (int i = uZero; i < 4; i++){
     float h = 0.02 + 0.09*float(i);
     occ += (h - map(p + h*n))*sca;
     sca *= 0.7;
@@ -808,6 +845,21 @@ vec3 shadeMat(int mat, vec3 p, vec3 n, vec3 rd, float ao){
   return col;
 }
 
+vec3 shadeAll(vec3 p, vec3 n, vec3 rd, float ao){
+  vec3 col = shadeMat(uMatA, p, n, rd, ao);
+  if (uMatMix > 0.001) col = mix(col, shadeMat(uMatB, p, n, rd, ao), uMatMix);
+  if (uAlchTex > 0.001){
+    float w = uAlchTex;
+    if (uAlchStyle == 1){
+      float v = 0.5 + 0.5*sin(p.x*5.0 + sin(p.y*4.0 + uClock*0.3)*2.2 + sin(p.z*6.0 + p.x*2.0)*1.6);
+      v = 0.65*v + 0.35*(0.5 + 0.5*sin(p.y*13.0 + sin(p.x*9.0)*1.5 + p.z*7.0));
+      w = smoothstep(1.0 - uAlchTex - 0.07, 1.0 - uAlchTex + 0.07, v);
+    }
+    col = mix(col, shadeMat(uMatC, p, n, rd, ao), w);
+  }
+  return col;
+}
+
 // inverse of the ACES curve so a picked colour shows on screen as picked
 vec3 invACES(vec3 y){
   y = clamp(y, 0.0, 0.985);
@@ -849,7 +901,7 @@ float march(vec3 ro, vec3 rd, float tmax, out float glow){
   if (h < 0.0) return -1.0;
   t = max(0.0, -b - sqrt(h));
   float tEnd = min(tmax, -b + sqrt(h));
-  for (int i = 0; i < 110; i++){
+  for (int i = uZero; i < 110; i++){
     vec3 p = ro + rd*t;
     float d = map(p);
     glow += 0.012/(1.0 + d*d*260.0);
@@ -858,6 +910,10 @@ float march(vec3 ro, vec3 rd, float tmax, out float glow){
     if (t > tEnd) break;
   }
   return -1.0;
+}
+
+float matW(int id){
+  return ((uMatA == id ? 1.0 - uMatMix : 0.0) + (uMatB == id ? uMatMix : 0.0))*(1.0 - uAlchTex) + (uMatC == id ? uAlchTex : 0.0);
 }
 
 void main(){
@@ -887,8 +943,7 @@ void main(){
     vec3 n = calcNormal(p);
     if (uCrys > 0.5 && uFacet > 0.5) n = normalize(floor(n*2.6 + 0.5) + n*0.15);
     float ao = calcAO(p, n);
-    col = shadeMat(uMatA, p, n, rd, ao);
-    if (uMatMix > 0.001) col = mix(col, shadeMat(uMatB, p, n, rd, ao), uMatMix);
+    col = shadeAll(p, n, rd, ao);
   } else if (tFloor < 1e8){
     hitFloor = true;
     vec3 p = ro + rd*tFloor;
@@ -902,8 +957,7 @@ void main(){
     if (t2 > 0.0){
       vec3 q = p + rr*0.01 + rr*t2;
       vec3 n2 = calcNormal(q);
-      vec3 rc = shadeMat(uMatA, q, n2, rr, 1.0);
-      if (uMatMix > 0.001) rc = mix(rc, shadeMat(uMatB, q, n2, rr, 1.0), uMatMix);
+      vec3 rc = shadeAll(q, n2, rr, 1.0);
       fcol += rc*fres*exp(-t2*(uFloorMode == 0 ? 0.5 : 1.6));
     } else {
       fcol += (uFloorMode == 0 ? col*0.6 : vec3(0.01))*fres;
@@ -915,18 +969,18 @@ void main(){
     col = mix(col, fcol, fade);
   }
   // plasma halo
-  float plasmaW = (uMatA == 2 ? 1.0 - uMatMix : 0.0) + (uMatB == 2 ? uMatMix : 0.0);
-  float fireW = (uMatA == 5 ? 1.0 - uMatMix : 0.0) + (uMatB == 5 ? uMatMix : 0.0);
-  float etherW = (uMatA == 9 ? 1.0 - uMatMix : 0.0) + (uMatB == 9 ? uMatMix : 0.0);
-  float airW = (uMatA == 7 ? 1.0 - uMatMix : 0.0) + (uMatB == 7 ? uMatMix : 0.0);
+  float plasmaW = matW(2);
+  float fireW = matW(5);
+  float etherW = matW(9);
+  float airW = matW(7);
   col += vec3(0.5, 0.2, 1.0)*glow*plasmaW*(0.6 + uBass);
   col += vec3(1.4, 0.45, 0.06)*glow*fireW*(0.9 + uBass);
   col += vec3(1.0, 0.9, 0.7)*glow*etherW*0.8;
   col += vec3(0.6, 0.7, 0.9)*glow*airW*0.35;
-  float lavaW = (uMatA == 23 ? 1.0 - uMatMix : 0.0) + (uMatB == 23 ? uMatMix : 0.0);
-  float bioW = (uMatA == 24 ? 1.0 - uMatMix : 0.0) + (uMatB == 24 ? uMatMix : 0.0);
-  float galW = (uMatA == 25 ? 1.0 - uMatMix : 0.0) + (uMatB == 25 ? uMatMix : 0.0);
-  float lightW = (uMatA == 28 ? 1.0 - uMatMix : 0.0) + (uMatB == 28 ? uMatMix : 0.0);
+  float lavaW = matW(23);
+  float bioW = matW(24);
+  float galW = matW(25);
+  float lightW = matW(28);
   col += vec3(1.3, 0.35, 0.04)*glow*lavaW*(0.6 + uBass);
   col += vec3(0.1, 0.9, 0.8)*glow*bioW*(0.4 + uBass);
   col += vec3(0.4, 0.2, 0.9)*glow*galW*0.4;

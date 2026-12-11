@@ -8,7 +8,7 @@ Ether Sonic Morph turns song cues into 3D motion. A dense mass of liquid stretch
 ## Quick start
 
 1. Open `index.html` in Chrome on your Mac. Press **Play** to see the built-in demo, or press **Import WAV…** to load your own song.
-2. Under **Morph into**, choose **Word** or **Shape** and type a word such as `CONTROL`, or tap a shape, crystal or element button. Press **4** where it should form. Tap again on each chorus.
+2. Under **Morph into**, choose **Word** or **Shape** and type a word such as `CONTROL`, or pick from the **Platonic solids**, **Crystals**, **Sacred & exotic**, **Elements** or **Textures** dropdowns. Press **4** where it should form. Tap again on each chorus.
 3. Under **Lyric captions**, paste one line per cue and press **Load lyrics**. Press **5** as each line begins. You can also import an **LRC**, **SRT** or **VTT** file.
 4. Pick a ratio, then press **Export video** for a set clip, or **● Record** to record live while you tap cues. Keep the window visible while it records.
 
@@ -40,8 +40,13 @@ Click outside text fields before using the shortcuts. On a phone, use the on-scr
 - **Periodic table metals:** Gold, Silver, Copper, Mercury, Iron, Platinum, Titanium, Bismuth, Chromium, Gallium.
 - **Exotic textures:** Ferrofluid, Oil Slick, Holographic, Lava, Bioluminescent, Galaxy Inside, Opal, Damascus Steel, Liquid Light, Cymatic Water.
 
+**Alchemy**
+- Blend a second shape into any word or shape: **Morph mix**, **Fuse**, **Carve out** or **Intersect**, with a blend amount.
+- Blend a second texture: an **Even blend** or **Marbled veins**, with a blend amount.
+- Set it under **⚗ Alchemy** for new cues, or per cue in the timeline editor, where changes show live.
+
 **Timeline**
-- Tap a bar on the timeline to change its word, shape, crystal, element, metal or texture.
+- Tap a bar on the timeline to change its word, shape, crystal, element, metal, texture or alchemy.
 - **After hold:** melt back to the blob, or flow straight into the next word or shape.
 - **Timeline length:** Fit song, 15, 30, 45, 60, 75 or 90 seconds, then continue, stop or loop.
 - **⟲ Loop:** the whole song or the clip region.

@@ -60,7 +60,11 @@ function shapeId(name){
 }
 function allShapeNames(){ return SHAPES.map(s => s[0]).join(', ') + '. Crystals: ' + STONES.map(s => s[0]).join(', ') + '. Sacred & exotic: ' + EXOTIC.map(e => e[0]).join(', '); }
 function shapeName(id){ const st = STONES.find(s => s[1] === id) || EXOTIC.find(e => e[1] === id); return st ? st[0] : SHAPES[id][0]; }
-function label(c){ return c.kind === 'shape' ? '◆ ' + c.word.toLowerCase() : c.word; }
+function label(c){
+  let s = c.kind === 'shape' ? '◆ ' + c.word.toLowerCase() : c.word;
+  if (c.alch){ if (c.alch.shape) s += ' ⚗ ' + c.alch.shape; if (c.alch.mat >= 0) s += (c.alch.shape ? ' + ' : ' ⚗ ') + MAT_NAMES[c.alch.mat]; }
+  return s;
+}
 const MOVES = [['', 'Cam: none'], ['push', 'Cam: push in'], ['pull', 'Cam: pull back'], ['orbit', 'Cam: orbit'], ['rise', 'Cam: rise'], ['drop', 'Cam: drop low']];
 const CAM_PRESETS = {
   front: {az: 0, el: 9, dist: 3.45}, low: {az: 0, el: -9, dist: 3.5}, high: {az: 0, el: 34, dist: 3.5},
@@ -341,7 +345,7 @@ function init3D(){
     uRes: {value: new THREE.Vector2(540, 960)}, uTime: {value: 0}, uClock: {value: 0},
     uMorph: {value: 0}, uMelt: {value: 0}, uBass: {value: 0}, uThick: {value: 0.55},
     uMatA: {value: 0}, uMatB: {value: 0}, uMatMix: {value: 0}, uCrys: {value: 0},
-    uWord: {value: null}, uWord2: {value: null}, uWordMix: {value: 0}, uKindA: {value: 0}, uKindB: {value: 0}, uShapeA: {value: 0}, uShapeB: {value: 0}, uStretch: {value: 1}, uTint: {value: new THREE.Vector3(0.78, 0.84, 1.0)}, uBgMode: {value: 0}, uBgCol: {value: new THREE.Vector3(0.1, 0.1, 0.3)}, uBgCol2: {value: new THREE.Vector3(0, 0, 0)}, uBgTex: {value: null}, uBgAspect: {value: 1}, uEnvTint: {value: new THREE.Vector3(0, 0, 0)}, uFloorMode: {value: 1}, uVignette: {value: 1}, uMetal: {value: 0}, uFire: {value: 0}, uFerro: {value: 0}, uFacet: {value: 1}, uWordSize: {value: new THREE.Vector2(WORD_W, WORD_H)},
+    uWord: {value: null}, uWord2: {value: null}, uWordMix: {value: 0}, uKindA: {value: 0}, uKindB: {value: 0}, uShapeA: {value: 0}, uShapeB: {value: 0}, uStretch: {value: 1}, uTint: {value: new THREE.Vector3(0.78, 0.84, 1.0)}, uBgMode: {value: 0}, uBgCol: {value: new THREE.Vector3(0.1, 0.1, 0.3)}, uBgCol2: {value: new THREE.Vector3(0, 0, 0)}, uBgTex: {value: null}, uBgAspect: {value: 1}, uEnvTint: {value: new THREE.Vector3(0, 0, 0)}, uFloorMode: {value: 1}, uVignette: {value: 1}, uMetal: {value: 0}, uFire: {value: 0}, uFerro: {value: 0}, uAlchShapeA: {value: 0}, uAlchMixA: {value: 0}, uAlchModeA: {value: 0}, uAlchShapeB: {value: 0}, uAlchMixB: {value: 0}, uAlchModeB: {value: 0}, uMatC: {value: 0}, uZero: {value: 0}, uFour: {value: 4}, uAlchTex: {value: 0}, uAlchStyle: {value: 0}, uFacet: {value: 1}, uWordSize: {value: new THREE.Vector2(WORD_W, WORD_H)},
     uCamAz: {value: 0}, uCamEl: {value: 0.16}, uCamDist: {value: 3.45}, uCamDrift: {value: 1}, uRippleAge: {value: -1}, uRippleAmt: {value: 0}, uFlash: {value: 0}, uFlashAge: {value: 0}, uCamAng: {value: 0}
   };
   const mat = new THREE.ShaderMaterial({
@@ -461,9 +465,14 @@ function evalScene(t){
     const a = (t - cur.t)/0.8;
     if (a < 1 && pm !== cur.mat){ matA = pm; matB = cur.mat; mix = ease(a); }
   }
-  const crys = (matA === 4 ? 1 - mix : 0) + (matB === 4 ? mix : 0);
-  const fire = (matA === 5 ? 1 - mix : 0) + (matB === 5 ? mix : 0);
-  const ferro = (matA === 20 ? 1 - mix : 0) + (matB === 20 ? mix : 0);
+  // alchemy texture blend comes from the cue that drives the material
+  let matC = 0, alchTex = 0, alchStyle = 0;
+  if (cur && cur.alch && cur.alch.mat >= 0){
+    matC = cur.alch.mat; alchStyle = cur.alch.style === 'veins' ? 1 : 0;
+    alchTex = cur.alch.texMix*ease(Math.min(1, Math.max(0, (t - cur.t)/0.8)));
+  }
+  const w = id => ((matA === id ? 1 - mix : 0) + (matB === id ? mix : 0))*(1 - alchTex) + (matC === id ? alchTex : 0);
+  const crys = w(4), fire = w(5), ferro = w(20);
   // visual cues
   let rip = -1, ripAmt = 0, flash = 0, flashAge = 0, cam = 0;
   for (const c of S.cues){
@@ -490,7 +499,10 @@ function evalScene(t){
     const k = ease(Math.min(1, Math.max(0, (t - cur.t)/0.8)));
     tint = tc.map((v, i) => tp[i] + (v - tp[i])*k); metal = mp + (mc - mp)*k;
   }
-  return {ferro, fire, tint, metal, mv, A, B: next, wmix, word: label(A), word2: next ? label(next) : null, m: bm, melt: bmelt, matA, matB, mix, crys, rip, ripAmt, flash, flashAge, cam};
+  const MODES = {mix: 0, fuse: 1, carve: 2, intersect: 3};
+  const alchOf = c => (c && c.alch && c.alch.shape && shapeId(c.alch.shape) >= 0) ? {sid: shapeId(c.alch.shape), mix: c.alch.shapeMix, mode: MODES[c.alch.mode] || 0} : {sid: 0, mix: 0, mode: 0};
+  const alchA = alchOf(best || cur), alchB = alchOf(next || best || cur);
+  return {alchA, alchB, matC, alchTex, alchStyle, ferro, fire, tint, metal, mv, A, B: next, wmix, word: label(A), word2: next ? label(next) : null, m: bm, melt: bmelt, matA, matB, mix, crys, rip, ripAmt, flash, flashAge, cam};
 }
 function activeCaption(t){
   for (const c of S.caps) if (c.in != null && c.out != null && t >= c.in && t < c.out) return c;
@@ -572,7 +584,10 @@ function frame(){
     const u = R3.uniforms;
     u.uTime.value = t; u.uClock.value = clock; u.uMorph.value = sc.m; u.uMelt.value = sc.melt;
     u.uBass.value = bass; u.uThick.value = S.thick;
-    u.uMatA.value = sc.matA; u.uMatB.value = sc.matB; u.uMatMix.value = sc.mix; u.uCrys.value = sc.crys; u.uFire.value = sc.fire; u.uFerro.value = sc.ferro;
+    u.uMatA.value = sc.matA; u.uMatB.value = sc.matB; u.uMatMix.value = sc.mix; u.uCrys.value = sc.crys;
+    u.uAlchShapeA.value = sc.alchA.sid; u.uAlchMixA.value = sc.alchA.mix; u.uAlchModeA.value = sc.alchA.mode;
+    u.uAlchShapeB.value = sc.alchB.sid; u.uAlchMixB.value = sc.alchB.mix; u.uAlchModeB.value = sc.alchB.mode;
+    u.uMatC.value = sc.matC; u.uAlchTex.value = sc.alchTex; u.uAlchStyle.value = sc.alchStyle; u.uFire.value = sc.fire; u.uFerro.value = sc.ferro;
     const isShape = c => c && c.kind === 'shape' && shapeId(c.word) >= 0;
     if (sc.m > 0){
       u.uKindA.value = isShape(sc.A) ? 1 : 0; u.uShapeA.value = Math.max(0, shapeId(sc.A.word));
@@ -692,12 +707,14 @@ function openTlEdit(c, xPx){
   setTlWordMode();
   $('tlWord').value = c.kind === 'shape' ? c.word.toLowerCase() : c.word;
   $('tlMat').value = c.mat;
+  writeAlch('tl', c.alch || null);
+  $('tlAlch').open = !!c.alch;
   $('tlMsg').textContent = '';
   box.classList.remove('hidden');
   const wrap = $('bottom').getBoundingClientRect(), tr = tl.getBoundingClientRect();
   const left = Math.max(0, Math.min(tr.left - wrap.left + xPx - 20, wrap.width - box.offsetWidth - 4));
   box.style.left = left + 'px';
-  box.style.top = (tr.top - wrap.top - box.offsetHeight - 6) + 'px';
+  box.style.top = Math.max(8 - wrap.top, tr.top - wrap.top - box.offsetHeight - 6) + 'px';
   $('tlWord').focus(); $('tlWord').select();
 }
 function setTlWordMode(){
@@ -725,9 +742,6 @@ $('tlKind').addEventListener('change', () => {
   $('tlMsg').textContent = sh ? 'Shapes: ' + allShapeNames() + '.' : '';
 });
 $('tlOk').onclick = applyTlEdit;
-document.querySelectorAll('.tlPlat').forEach(b => b.addEventListener('click', () => {
-  $('tlKind').value = 'shape'; setTlWordMode(); $('tlWord').value = b.dataset.s; applyTlEdit();
-}));
 $('tlCancel').onclick = closeTlEdit;
 $('tlDel').onclick = () => { if (!editing) return; S.morphs = S.morphs.filter(x => x !== editing); closeTlEdit(); renderLists(); };
 $('tlWord').addEventListener('keydown', e => { if (e.key === 'Enter') applyTlEdit(); if (e.key === 'Escape') closeTlEdit(); });
@@ -820,7 +834,7 @@ function addMorph(){
     word = shapeName(id);
   } else { word = word.toUpperCase() || 'CONTROL'; wordTex(word); }
   $('morphMsg').textContent = '';
-  S.morphs.push({id: uid++, t: +now().toFixed(2), kind, word, mat: +$('matIn').value, hold: Math.max(0.25, +$('holdIn').value || 3), flow: $('afterIn').value === '1', move: $('moveIn').value});
+  S.morphs.push({id: uid++, t: +now().toFixed(2), kind, word, mat: +$('matIn').value, hold: Math.max(0.25, +$('holdIn').value || 3), flow: $('afterIn').value === '1', move: $('moveIn').value, alch: readAlch('p')});
   renderLists();
 }
 function addCue(type){ S.cues.push({id: uid++, t: +now().toFixed(2), type}); renderLists(); }
@@ -963,33 +977,8 @@ $('stopBtn').onclick = stopAll;
 function restartIfPlaying(){ if (S.playing && !S.exporting){ const t = now(); pause(); S.offset = t; play(); } }
 $('tlEnd').onchange = () => { if ($('tlEnd').value === 'loop' && S.loop) setLoop(false); restartIfPlaying(); };
 $('tlLen').onchange = () => { applyLength(); if (+$('clipStart').value > S.duration) $('clipStart').value = 0; restartIfPlaying(); };
-// exotic shapes + textures button rows (panel and timeline editor)
-(() => {
-  $('exoticRow').insertAdjacentHTML('beforeend', EXOTIC.map(e => `<button class="small exo" data-s="${e[0]}">${e[0]}</button>`).join(''));
-  $('tlExoticRow').insertAdjacentHTML('beforeend', EXOTIC.map(e => `<button class="small tlExo" data-s="${e[0]}">${e[0].replace('flower of life', 'flower').replace('vesica piscis', 'vesica').replace('seed of life', 'seed').replace('torus vortex', 'vortex').replace('klein bottle', 'klein')}</button>`).join(''));
-  const tx = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
-  $('textureRow').insertAdjacentHTML('beforeend', tx.map(m => `<button class="small elem" data-m="${m}" style="border-color:${MAT_COLORS[m]}">${MAT_NAMES[m]}</button>`).join(''));
-  $('tlTextureRow').insertAdjacentHTML('beforeend', tx.map(m => `<button class="small tlEl" data-m="${m}" style="border-color:${MAT_COLORS[m]}">${MAT_NAMES[m].replace(' Inside', '').replace(' Steel', '')}</button>`).join(''));
-  document.querySelectorAll('.exo').forEach(b => b.addEventListener('click', () => {
-    $('kindIn').value = 'shape'; $('kindIn').dispatchEvent(new Event('change'));
-    $('wordIn').value = b.dataset.s; $('morphMsg').textContent = 'Press Add morph at playhead (or 4) to place the ' + b.dataset.s + '.';
-  }));
-  document.querySelectorAll('.tlExo').forEach(b => b.addEventListener('click', () => {
-    $('tlKind').value = 'shape'; setTlWordMode(); $('tlWord').value = b.dataset.s; applyTlEdit();
-  }));
-})();
 const ELEMS = [[5, 'Fire'], [6, 'Water'], [7, 'Air'], [8, 'Earth'], [9, 'Ether']];
 const METALS = [[10, 'Au'], [11, 'Ag'], [12, 'Cu'], [13, 'Hg'], [14, 'Fe'], [15, 'Pt'], [16, 'Ti'], [17, 'Bi'], [18, 'Cr'], [19, 'Ga']];
-$('tlElemRow').insertAdjacentHTML('beforeend', ELEMS.map(([m, n]) => `<button class="small tlEl" data-m="${m}" style="border-color:${MAT_COLORS[m]}">${n}</button>`).join(''));
-$('tlMetalRow').insertAdjacentHTML('beforeend', METALS.map(([m, n]) => `<button class="small tlEl" data-m="${m}" title="${MAT_NAMES[m]}">${n}</button>`).join(''));
-document.querySelectorAll('.tlEl').forEach(b => b.addEventListener('click', () => {
-  if (!editing) return;
-  editing.mat = +b.dataset.m; closeTlEdit(); renderLists();
-}));
-document.querySelectorAll('.elem').forEach(b => b.addEventListener('click', () => {
-  $('matIn').value = b.dataset.m;
-  $('morphMsg').textContent = MAT_NAMES[b.dataset.m] + ' selected. New cues will use it.';
-}));
 function setRatio(key){
   const r = RATIOS[key]; if (!r || S.exporting) return;
   RATIO = key; OUT_W = r[0]; OUT_H = r[1];
@@ -1066,24 +1055,95 @@ $('kindIn').addEventListener('change', () => {
   else { w.removeAttribute('list'); if (shapeId(w.value) >= 0) w.value = 'CONTROL'; w.placeholder = 'Word'; }
   $('morphMsg').textContent = sh ? 'Shapes: ' + allShapeNames() + '.' : '';
 });
-document.querySelectorAll('.plat').forEach(b => b.addEventListener('click', () => {
-  $('kindIn').value = 'shape'; $('kindIn').dispatchEvent(new Event('change'));
-  $('wordIn').value = b.dataset.s; $('morphMsg').textContent = 'Press Add morph at playhead (or 4) to place the ' + b.dataset.s + '.';
-}));
 (() => { const dl = $('shapeList'); [...SHAPES.map(s => s[0]), ...STONES.map(s => s[0]), ...EXOTIC.map(e => e[0])].forEach(n => { const o = document.createElement('option'); o.value = n; dl.append(o); }); })();
-(() => {
-  const mk = (cls, short) => STONES.map(s => `<button class="small ${cls}" data-s="${s[0]}" style="border-color:rgb(${s[2].map(v => Math.round(v*200)).join(',')})">${short ? s[0].replace('clear quartz', 'quartz').replace('rose quartz', 'rose') : s[0]}</button>`).join('');
-  $('crystalRow').insertAdjacentHTML('beforeend', mk('crys', false));
-  $('tlCrystalRow').insertAdjacentHTML('beforeend', mk('tlCrys', true));
-  document.querySelectorAll('.crys').forEach(b => b.addEventListener('click', () => {
-    $('kindIn').value = 'shape'; $('kindIn').dispatchEvent(new Event('change'));
-    $('wordIn').value = b.dataset.s; $('matIn').value = '4';
-    $('morphMsg').textContent = 'Press Add morph at playhead (or 4) to place the ' + b.dataset.s + '.';
+
+// ---------------- dropdown pickers + alchemy ----------------
+const PLATONIC_LIST = ['tetrahedron', 'cube', 'octahedron', 'dodecahedron', 'icosahedron'];
+const SHAPE_GROUPS = [
+  ['Shapes', SHAPES.slice(0, 16).map(s => s[0])],
+  ['Platonic solids', PLATONIC_LIST],
+  ['Crystals', STONES.map(s => s[0])],
+  ['Sacred & exotic', EXOTIC.map(e => e[0])]
+];
+const ALCH_MODES = [['mix', 'Morph mix'], ['fuse', 'Fuse'], ['carve', 'Carve out'], ['intersect', 'Intersect']];
+const cap = s => s.replace(/\b\w/g, c => c.toUpperCase());
+function opts(list, placeholder){ return (placeholder ? `<option value="">${placeholder}</option>` : '') + list.map(([v, n]) => `<option value="${v}">${n}</option>`).join(''); }
+function groupedShapes(placeholder){
+  return (placeholder ? `<option value="">${placeholder}</option>` : '') + SHAPE_GROUPS.map(([g, l]) => `<optgroup label="${g}">${l.map(n => `<option value="${n}">${cap(n)}</option>`).join('')}</optgroup>`).join('');
+}
+function groupedMats(placeholder, groups){
+  return (placeholder ? `<option value="-1">${placeholder}</option>` : '') + MAT_GROUPS.filter(g => !groups || groups.includes(g[0])).map(([g, ids]) => `<optgroup label="${g}">${ids.map(i => `<option value="${i}">${MAT_NAMES[i]}</option>`).join('')}</optgroup>`).join('');
+}
+const PICKERS = {
+  plat: PLATONIC_LIST.map(n => [n, cap(n)]),
+  crys: STONES.map(s => [s[0], cap(s[0])]),
+  exo: EXOTIC.map(e => [e[0], cap(e[0])]),
+  elem: [5, 6, 7, 8, 9].map(m => [m, MAT_NAMES[m]]),
+  metal: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map(m => [m, MAT_NAMES[m]]),
+  tex: [20, 21, 22, 23, 24, 25, 26, 27, 28, 29].map(m => [m, MAT_NAMES[m]])
+};
+const PICK_LABEL = {plat: 'Platonic solids…', crys: 'Crystals…', exo: 'Sacred & exotic…', elem: 'Elements…', metal: 'Metals…', tex: 'Textures…'};
+// panel pickers
+['plat', 'crys', 'exo', 'elem', 'tex'].forEach(k => {
+  const sel = $('pick_' + k); sel.innerHTML = opts(PICKERS[k], PICK_LABEL[k]);
+  sel.addEventListener('change', () => {
+    const v = sel.value; if (v === '') return;
+    if (k === 'elem' || k === 'tex'){
+      $('matIn').value = v; $('morphMsg').textContent = MAT_NAMES[v] + ' selected. New cues will use it.';
+    } else {
+      $('kindIn').value = 'shape'; $('kindIn').dispatchEvent(new Event('change'));
+      $('wordIn').value = v; if (k === 'crys') $('matIn').value = '4';
+      $('morphMsg').textContent = 'Press Add morph at playhead (or 4) to place the ' + v + '.';
+    }
+    sel.value = '';
+  });
+});
+// timeline editor pickers (apply straight away)
+['plat', 'crys', 'exo', 'elem', 'metal', 'tex'].forEach(k => {
+  const sel = $('tlpick_' + k); sel.innerHTML = opts(PICKERS[k], PICK_LABEL[k]);
+  sel.addEventListener('change', () => {
+    const v = sel.value; sel.value = ''; if (v === '' || !editing) return;
+    if (k === 'elem' || k === 'metal' || k === 'tex'){ editing.mat = +v; $('tlMat').value = v; renderLists(); return; }
+    $('tlKind').value = 'shape'; setTlWordMode(); $('tlWord').value = v; if (k === 'crys') $('tlMat').value = '4';
+    applyTlEdit();
+  });
+});
+// alchemy controls (panel = for new cues, editor = live on the selected cue)
+function fillAlch(prefix){
+  $(prefix + 'AlchShape').innerHTML = groupedShapes('No shape blend');
+  $(prefix + 'AlchMode').innerHTML = opts(ALCH_MODES);
+  $(prefix + 'AlchMat').innerHTML = groupedMats('No texture blend');
+  $(prefix + 'AlchStyle').innerHTML = opts([['even', 'Even blend'], ['veins', 'Marbled veins']]);
+}
+fillAlch('p'); fillAlch('tl');
+function readAlch(prefix){
+  const shape = $(prefix + 'AlchShape').value, mat = +$(prefix + 'AlchMat').value;
+  if (!shape && mat < 0) return null;
+  return {shape, shapeMix: +$(prefix + 'AlchShapeMix').value, mode: $(prefix + 'AlchMode').value,
+          mat, texMix: +$(prefix + 'AlchTexMix').value, style: $(prefix + 'AlchStyle').value};
+}
+function writeAlch(prefix, a){
+  $(prefix + 'AlchShape').value = a ? a.shape : '';
+  $(prefix + 'AlchShapeMix').value = a ? a.shapeMix : 0.5;
+  $(prefix + 'AlchMode').value = a ? a.mode : 'mix';
+  $(prefix + 'AlchMat').value = a ? a.mat : -1;
+  $(prefix + 'AlchTexMix').value = a ? a.texMix : 0.5;
+  $(prefix + 'AlchStyle').value = a ? a.style : 'even';
+  showAlchVals(prefix);
+}
+function showAlchVals(prefix){
+  $(prefix + 'AlchShapeMixV').textContent = Math.round(+$(prefix + 'AlchShapeMix').value*100) + '%';
+  $(prefix + 'AlchTexMixV').textContent = Math.round(+$(prefix + 'AlchTexMix').value*100) + '%';
+}
+['p', 'tl'].forEach(prefix => {
+  ['AlchShape', 'AlchShapeMix', 'AlchMode', 'AlchMat', 'AlchTexMix', 'AlchStyle'].forEach(f => $(prefix + f).addEventListener('input', () => {
+    showAlchVals(prefix);
+    if (prefix === 'tl' && editing){ editing.alch = readAlch('tl'); renderLists(); }
   }));
-  document.querySelectorAll('.tlCrys').forEach(b => b.addEventListener('click', () => {
-    $('tlKind').value = 'shape'; setTlWordMode(); $('tlWord').value = b.dataset.s; $('tlMat').value = '4'; applyTlEdit();
-  }));
-})();
+});
+writeAlch('p', null);
+$('pAlchClear').onclick = () => writeAlch('p', null);
+$('tlAlchClear').onclick = () => { writeAlch('tl', null); if (editing){ editing.alch = null; renderLists(); } };
 
 document.addEventListener('keydown', e => {
   const tag = (document.activeElement && document.activeElement.tagName) || '';

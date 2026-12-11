@@ -32,6 +32,11 @@ button.small{padding:2px 7px;font-size:12px}
 #recBtn{color:#ff6b5e;border-color:#5a2a26}
 #loopBtn.on{background:#1d3550;color:#9fd0ff;border-color:#6fb7ff}
 #recBtn.on{background:#c8352b;color:#fff;border-color:#c8352b}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:6px 0}
+.pickgrid select{width:100%}
+details.alch{border:1px solid #3a3346;border-radius:8px;padding:6px 8px;margin:8px 0;background:#121016}
+details.alch summary{cursor:pointer;color:#c9a0ff;font-weight:650}
+#tlEdit{max-height:70vh;overflow-y:auto;width:min(440px, calc(100% - 8px))}
 button.x{color:var(--danger);padding:2px 7px}
 .kbd{display:inline-block;border:1px solid #44444c;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;color:var(--text);margin-left:4px}
 .list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;margin-top:6px}
@@ -90,14 +95,17 @@ button.x{color:var(--danger);padding:2px 7px}
         <input type="text" id="tlWord" maxlength="14" style="width:150px;font-weight:700">
         <select id="tlMat"></select>
       </div>
-      <div class="row" style="margin:6px 0 0;gap:4px"><span class="muted">Platonic:</span>
-        <button class="small tlPlat" data-s="tetrahedron">Tetra</button><button class="small tlPlat" data-s="cube">Cube</button><button class="small tlPlat" data-s="octahedron">Octa</button><button class="small tlPlat" data-s="dodecahedron">Dodeca</button><button class="small tlPlat" data-s="icosahedron">Icosa</button>
+      <div class="pickgrid" style="margin-top:6px">
+        <select id="tlpick_plat"></select><select id="tlpick_crys"></select><select id="tlpick_exo"></select>
+        <select id="tlpick_elem"></select><select id="tlpick_metal"></select><select id="tlpick_tex"></select>
       </div>
-      <div class="row" id="tlElemRow" style="margin:6px 0 0;gap:4px"><span class="muted">Elements:</span></div>
-      <div class="row" id="tlMetalRow" style="margin:6px 0 0;gap:4px"><span class="muted">Metals:</span></div>
-      <div class="row" id="tlTextureRow" style="margin:6px 0 0;gap:4px"><span class="muted">Textures:</span></div>
-      <div class="row" id="tlExoticRow" style="margin:6px 0 0;gap:4px"><span class="muted">Sacred &amp; exotic:</span></div>
-      <div class="row" id="tlCrystalRow" style="margin:6px 0 0;gap:4px;max-width:360px"><span class="muted">Crystals:</span></div>
+      <details class="alch" id="tlAlch"><summary>⚗ Alchemy</summary>
+        <div class="row"><label style="width:56px">Shape</label><select id="tlAlchShape" style="flex:1"></select></div>
+        <div class="row"><label style="width:56px">Blend</label><input type="range" id="tlAlchShapeMix" min="0" max="1" step="0.01"><span id="tlAlchShapeMixV" class="muted" style="width:36px"></span><select id="tlAlchMode"></select></div>
+        <div class="row"><label style="width:56px">Texture</label><select id="tlAlchMat" style="flex:1"></select></div>
+        <div class="row"><label style="width:56px">Blend</label><input type="range" id="tlAlchTexMix" min="0" max="1" step="0.01"><span id="tlAlchTexMixV" class="muted" style="width:36px"></span><select id="tlAlchStyle"></select></div>
+        <div class="row"><button class="small" id="tlAlchClear">Clear alchemy</button><span class="muted">Changes show live.</span></div>
+      </details>
       <div class="row" style="margin:6px 0 0">
         <button id="tlOk" class="pri">Apply</button><button id="tlCancel">Cancel</button><button id="tlDel" class="x" style="margin-left:auto">Delete cue</button>
       </div>
@@ -128,15 +136,10 @@ button.x{color:var(--danger);padding:2px 7px}
         <datalist id="shapeList"></datalist>
       </div>
       <div class="muted" id="morphMsg"></div>
-      <div class="row" id="platonicRow"><label>Platonic solids</label>
-        <button class="small plat" data-s="tetrahedron">Tetrahedron</button><button class="small plat" data-s="cube">Cube</button><button class="small plat" data-s="octahedron">Octahedron</button><button class="small plat" data-s="dodecahedron">Dodecahedron</button><button class="small plat" data-s="icosahedron">Icosahedron</button>
+      <div class="pickgrid">
+        <select id="pick_plat"></select><select id="pick_crys"></select><select id="pick_exo"></select>
+        <select id="pick_elem"></select><select id="pick_tex"></select>
       </div>
-      <div class="row" id="crystalRow" style="gap:4px"><label>Crystals</label></div>
-      <div class="row" id="exoticRow" style="gap:4px"><label>Sacred &amp; exotic</label></div>
-      <div class="row" style="gap:4px"><label>Elements</label>
-        <button class="small elem" data-m="5" style="border-color:#c4521a">Fire</button><button class="small elem" data-m="6" style="border-color:#2f8fc0">Water</button><button class="small elem" data-m="7" style="border-color:#9fb4c8">Air</button><button class="small elem" data-m="8" style="border-color:#7a5a32">Earth</button><button class="small elem" data-m="9" style="border-color:#d8c48a">Ether</button>
-      </div>
-      <div class="row" id="textureRow" style="gap:4px"><label>Textures</label></div>
       <div class="row"><label>Material</label>
         <select id="matIn">
           <option value="0">Black Glue</option><option value="1">Liquid Glass</option><option value="2">Liquid Plasma</option><option value="3">Liquid Gold</option><option value="4">Crystal</option>
@@ -149,6 +152,13 @@ button.x{color:var(--danger);padding:2px 7px}
       <div class="row"><label>Camera move</label>
         <select id="moveIn"><option value="">None</option><option value="push">Push in</option><option value="pull">Pull back</option><option value="orbit">Orbit</option><option value="rise">Rise</option><option value="drop">Drop low</option></select>
       </div>
+      <details class="alch" id="pAlch"><summary>⚗ Alchemy: blend a shape and a texture into new cues</summary>
+        <div class="row"><label style="width:62px">Shape</label><select id="pAlchShape" style="flex:1"></select></div>
+        <div class="row"><label style="width:62px">Blend</label><input type="range" id="pAlchShapeMix" min="0" max="1" step="0.01"><span id="pAlchShapeMixV" class="muted" style="width:36px"></span><select id="pAlchMode"></select></div>
+        <div class="row"><label style="width:62px">Texture</label><select id="pAlchMat" style="flex:1"></select></div>
+        <div class="row"><label style="width:62px">Blend</label><input type="range" id="pAlchTexMix" min="0" max="1" step="0.01"><span id="pAlchTexMixV" class="muted" style="width:36px"></span><select id="pAlchStyle"></select></div>
+        <div class="row"><button class="small" id="pAlchClear">Clear alchemy</button></div>
+      </details>
       <div class="muted">With “Flow into the next word or shape”, it holds until the next morph cue, then stretches straight into it without melting. A word can flow into a shape (LOVE into a heart).</div>
       <div class="row"><label style="width:70px">Thickness</label><input type="range" id="thickIn" min="0" max="1" step="0.01" value="0.55"><span id="thickVal" class="muted" style="width:30px">0.55</span></div>
       <div class="row"><button id="addMorph" class="pri">Add morph at playhead <span class="kbd">4</span></button></div>
